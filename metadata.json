@@ -1,0 +1,6 @@
+{
+  "name": "SpendRun",
+  "description": "Offline-first personal finance and budget tracking app with analytics, multi-format report export, and encrypted local backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

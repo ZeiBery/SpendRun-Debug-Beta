@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">SpendRun</string>
+    <string name="tagline">Pace Your Money, Run Your Budget.</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_transactions">Transactions</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="nav_settings">Settings</string>
+</resources>
