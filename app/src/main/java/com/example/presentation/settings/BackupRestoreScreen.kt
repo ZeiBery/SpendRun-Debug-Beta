@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,9 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.di.AppContainer
+import com.example.presentation.components.*
 import com.example.ui.theme.SpendRunColors
 import com.example.ui.theme.SpendRunShapes
 import kotlinx.coroutines.launch
@@ -28,6 +32,7 @@ fun BackupRestoreScreen(container: AppContainer, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val history by container.backupRestoreUseCases.observeHistory().collectAsStateWithLifecycle(initialValue = emptyList())
     var passphrase by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
@@ -51,9 +56,14 @@ fun BackupRestoreScreen(container: AppContainer, onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                ),
                 title = { Text("Backup & Restore") },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("backup_back_button")) {
@@ -71,28 +81,49 @@ fun BackupRestoreScreen(container: AppContainer, onBack: () -> Unit) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
-                    value = passphrase,
-                    onValueChange = { passphrase = it },
-                    label = { Text("Kata Sandi Enkripsi Backup (min 6 karakter)") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    shape = SpendRunShapes.Input,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("backup_passphrase_input")
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { backupLauncher.launch("spendrun_backup.bak") },
-                        enabled = passphrase.length >= 6,
-                        shape = SpendRunShapes.Button,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("backup_create_button")
-                    ) { Text("Buat Backup", fontWeight = FontWeight.SemiBold) }
-                    OutlinedButton(
-                        onClick = { restoreLauncher.launch(arrayOf("*/*")) },
-                        enabled = passphrase.isNotBlank(),
-                        shape = SpendRunShapes.Button,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("backup_restore_button")
-                    ) { Text("Restore Backup") }
+                SpendRunCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Password field with Show/Hide toggle preserving focus (UI/UX v1.3 Sections 11.2 & 12.3)
+                        OutlinedTextField(
+                            value = passphrase,
+                            onValueChange = { passphrase = it },
+                            label = { Text("Kata Sandi Enkripsi Backup (min 6 karakter)") },
+                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { showPassword = !showPassword },
+                                    modifier = Modifier.testTag("backup_password_toggle")
+                                ) {
+                                    Icon(
+                                        imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        contentDescription = if (showPassword) "Sembunyikan kata sandi" else "Tampilkan kata sandi"
+                                    )
+                                }
+                            },
+                            colors = spendRunTextFieldColors(),
+                            shape = SpendRunShapes.Input,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("backup_passphrase_input")
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { backupLauncher.launch("spendrun_backup.bak") },
+                                enabled = passphrase.length >= 6,
+                                shape = SpendRunShapes.Button,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SpendRunColors.SportYellow,
+                                    contentColor = SpendRunColors.Charcoal
+                                ),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("backup_create_button")
+                            ) { Text("Buat Backup", fontWeight = FontWeight.Bold) }
+                            OutlinedButton(
+                                onClick = { restoreLauncher.launch(arrayOf("*/*")) },
+                                enabled = passphrase.isNotBlank(),
+                                shape = SpendRunShapes.Button,
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("backup_restore_button")
+                            ) { Text("Restore Backup") }
+                        }
+                    }
                 }
 
                 statusMsg?.let {
@@ -101,19 +132,18 @@ fun BackupRestoreScreen(container: AppContainer, onBack: () -> Unit) {
 
                 Text("Riwayat Backup Lokal", style = MaterialTheme.typography.titleMedium)
                 if (history.isEmpty()) {
-                    Text(
-                        "Belum ada riwayat backup tercatat.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    SpendRunCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "Belum ada riwayat backup tercatat.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(history, key = { it.id }) { item ->
-                            Card(
-                                shape = SpendRunShapes.StandardCard,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            SpendRunCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(12.dp)) {
                                     Text(item.fileName, fontWeight = FontWeight.Medium)
                                     Text(
@@ -133,10 +163,16 @@ fun BackupRestoreScreen(container: AppContainer, onBack: () -> Unit) {
     pendingRestoreUri?.let { uri ->
         AlertDialog(
             onDismissRequest = { pendingRestoreUri = null },
-            title = { Text("Konfirmasi Restore") },
-            text = { Text("Seluruh data saat ini akan digantikan dengan data dari file backup. Lanjutkan?") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Konfirmasi Restore", color = MaterialTheme.colorScheme.onSurface) },
+            text = {
+                Text(
+                    "Seluruh data saat ini akan digantikan dengan data dari file backup. Lanjutkan?",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
             confirmButton = {
-                TextButton(
+                SpendRunDialogPrimaryButton(
                     onClick = {
                         val target = uri
                         pendingRestoreUri = null
@@ -147,10 +183,13 @@ fun BackupRestoreScreen(container: AppContainer, onBack: () -> Unit) {
                         }
                     },
                     modifier = Modifier.testTag("backup_confirm_restore")
-                ) { Text("Pulihkan") }
+                ) { Text("Pulihkan", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRestoreUri = null }) { Text("Batal") }
+                SpendRunDialogSecondaryButton(
+                    onClick = { pendingRestoreUri = null },
+                    text = "Batal"
+                )
             }
         )
     }

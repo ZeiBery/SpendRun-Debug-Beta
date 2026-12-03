@@ -11,10 +11,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.di.AppContainer
 import com.example.domain.model.*
+import com.example.presentation.components.*
 import com.example.ui.theme.SpendRunColors
 import com.example.ui.theme.SpendRunShapes
 import kotlinx.coroutines.launch
@@ -34,9 +36,14 @@ fun CategoryManagementScreen(container: AppContainer, onBack: () -> Unit) {
     var feedback by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                ),
                 title = { Text("Kelola Kategori") },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("category_back_button")) {
@@ -51,8 +58,9 @@ fun CategoryManagementScreen(container: AppContainer, onBack: () -> Unit) {
                     if (userCategoriesCount < maxLimit) showAddDialog = true
                     else feedback = "Batas maksimum kategori ($maxLimit) telah tercapai."
                 },
-                containerColor = if (userCategoriesCount < maxLimit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = SpendRunShapes.Button,
+                containerColor = if (userCategoriesCount < maxLimit) SpendRunColors.SportYellow else MaterialTheme.colorScheme.surface,
+                contentColor = if (userCategoriesCount < maxLimit) SpendRunColors.Charcoal else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("category_add_fab")
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Tambah Kategori")
@@ -68,9 +76,15 @@ fun CategoryManagementScreen(container: AppContainer, onBack: () -> Unit) {
             ) {
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val chipColors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = SpendRunColors.SportYellow,
+                        selectedLabelColor = SpendRunColors.Charcoal
+                    )
                     FilterChip(
                         selected = activeType == TransactionType.EXPENSE,
                         onClick = { activeType = TransactionType.EXPENSE; feedback = null },
+                        colors = chipColors,
+                        shape = SpendRunShapes.Chip,
                         label = {
                             Text(
                                 if (activeType == TransactionType.EXPENSE) "Expense ($userCategoriesCount/$maxLimit)"
@@ -82,6 +96,8 @@ fun CategoryManagementScreen(container: AppContainer, onBack: () -> Unit) {
                     FilterChip(
                         selected = activeType == TransactionType.INCOME,
                         onClick = { activeType = TransactionType.INCOME; feedback = null },
+                        colors = chipColors,
+                        shape = SpendRunShapes.Chip,
                         label = {
                             Text(
                                 if (activeType == TransactionType.INCOME) "Income ($userCategoriesCount/$maxLimit)"
@@ -101,17 +117,13 @@ fun CategoryManagementScreen(container: AppContainer, onBack: () -> Unit) {
                     contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
                     items(categories, key = { it.id }) { cat ->
-                        Card(
-                            shape = SpendRunShapes.StandardCard,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        SpendRunCard(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 Modifier.fillMaxWidth().padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(cat.name)
+                                    Text(cat.name, fontWeight = FontWeight.Medium)
                                     if (cat.isSystem) {
                                         Text(
                                             "Kategori Sistem",
@@ -153,18 +165,21 @@ fun CategoryManagementScreen(container: AppContainer, onBack: () -> Unit) {
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Tambah Kategori") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Tambah Kategori", color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Nama Kategori") },
+                    colors = spendRunTextFieldColors(),
+                    shape = SpendRunShapes.Input,
                     singleLine = true,
                     modifier = Modifier.testTag("category_add_input")
                 )
             },
             confirmButton = {
-                TextButton(
+                SpendRunDialogPrimaryButton(
                     onClick = {
                         scope.launch {
                             container.categoryUseCases.add(name, activeType)
@@ -173,9 +188,11 @@ fun CategoryManagementScreen(container: AppContainer, onBack: () -> Unit) {
                         }
                     },
                     modifier = Modifier.testTag("category_add_confirm")
-                ) { Text("Simpan") }
+                ) { Text("Simpan", fontWeight = FontWeight.Bold) }
             },
-            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Batal") } }
+            dismissButton = {
+                SpendRunDialogSecondaryButton(onClick = { showAddDialog = false }, text = "Batal")
+            }
         )
     }
 
@@ -183,18 +200,21 @@ fun CategoryManagementScreen(container: AppContainer, onBack: () -> Unit) {
         var name by remember { mutableStateOf(target.name) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Ubah Nama Kategori") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Ubah Nama Kategori", color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Nama Baru") },
+                    colors = spendRunTextFieldColors(),
+                    shape = SpendRunShapes.Input,
                     singleLine = true,
                     modifier = Modifier.testTag("category_rename_input")
                 )
             },
             confirmButton = {
-                TextButton(
+                SpendRunDialogPrimaryButton(
                     onClick = {
                         scope.launch {
                             container.categoryUseCases.rename(target.id, name)
@@ -203,9 +223,11 @@ fun CategoryManagementScreen(container: AppContainer, onBack: () -> Unit) {
                         }
                     },
                     modifier = Modifier.testTag("category_rename_confirm")
-                ) { Text("Simpan") }
+                ) { Text("Simpan", fontWeight = FontWeight.Bold) }
             },
-            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Batal") } }
+            dismissButton = {
+                SpendRunDialogSecondaryButton(onClick = { renameTarget = null }, text = "Batal")
+            }
         )
     }
 }

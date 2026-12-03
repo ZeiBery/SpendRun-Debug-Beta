@@ -22,6 +22,8 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.di.AppContainer
 import com.example.domain.model.*
+import com.example.presentation.components.SpendRunCard
+import com.example.presentation.components.spendRunTextFieldColors
 import com.example.presentation.util.DateFormatter
 import com.example.ui.theme.SpendRunColors
 import com.example.ui.theme.SpendRunShapes
@@ -72,9 +74,14 @@ fun ExportScreen(container: AppContainer, onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                ),
                 title = { Text("Ekspor Laporan") },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("export_back_button")) {
@@ -93,92 +100,96 @@ fun ExportScreen(container: AppContainer, onBack: () -> Unit) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
-                    value = fileName,
-                    onValueChange = { fileName = it },
-                    label = { Text("Nama File") },
-                    shape = SpendRunShapes.Input,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("export_filename_input")
-                )
+                SpendRunCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = fileName,
+                            onValueChange = { fileName = it },
+                            label = { Text("Nama File") },
+                            colors = spendRunTextFieldColors(),
+                            shape = SpendRunShapes.Input,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("export_filename_input")
+                        )
 
-                // Month Range Steppers
-                Card(
-                    shape = SpendRunShapes.StandardCard,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         MonthStepperRow(
                             label = "Bulan Awal",
                             ym = startYm,
                             onStep = { startYm = startYm.plusMonths(it) }
                         )
-                        HorizontalDivider()
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                         MonthStepperRow(
                             label = "Bulan Akhir",
                             ym = endYm,
                             onStep = { endYm = endYm.plusMonths(it) }
                         )
-                    }
-                }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ExportFormat.entries.forEach { fmt ->
-                        FilterChip(
-                            selected = format == fmt,
-                            onClick = { format = fmt; generatedFile = null },
-                            label = { Text(fmt.name) },
-                            modifier = Modifier.weight(1f).testTag("export_format_${fmt.name.lowercase()}")
+                        val chipColors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = SpendRunColors.SportYellow,
+                            selectedLabelColor = SpendRunColors.Charcoal
                         )
-                    }
-                }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ExportFormat.entries.forEach { fmt ->
+                                FilterChip(
+                                    selected = format == fmt,
+                                    onClick = { format = fmt; generatedFile = null },
+                                    colors = chipColors,
+                                    shape = SpendRunShapes.Chip,
+                                    label = { Text(fmt.name) },
+                                    modifier = Modifier.weight(1f).testTag("export_format_${fmt.name.lowercase()}")
+                                )
+                            }
+                        }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(
-                        ExportTransactionFilter.EXPENSE_ONLY to "Expense",
-                        ExportTransactionFilter.INCOME_ONLY to "Income",
-                        ExportTransactionFilter.INCOME_AND_EXPENSE to "Semua"
-                    ).forEach { (flt, lbl) ->
-                        FilterChip(
-                            selected = txFilter == flt,
-                            onClick = { txFilter = flt; selectedCategory = null },
-                            label = { Text(lbl) },
-                            modifier = Modifier.weight(1f).testTag("export_filter_${flt.name.lowercase()}")
-                        )
-                    }
-                }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(
+                                ExportTransactionFilter.EXPENSE_ONLY to "Expense",
+                                ExportTransactionFilter.INCOME_ONLY to "Income",
+                                ExportTransactionFilter.INCOME_AND_EXPENSE to "Semua"
+                            ).forEach { (flt, lbl) ->
+                                FilterChip(
+                                    selected = txFilter == flt,
+                                    onClick = { txFilter = flt; selectedCategory = null },
+                                    colors = chipColors,
+                                    shape = SpendRunShapes.Chip,
+                                    label = { Text(lbl) },
+                                    modifier = Modifier.weight(1f).testTag("export_filter_${flt.name.lowercase()}")
+                                )
+                            }
+                        }
 
-                // Optional Category Filter
-                ExposedDropdownMenuBox(
-                    expanded = categoryMenuExpanded,
-                    onExpandedChange = { categoryMenuExpanded = !categoryMenuExpanded }
-                ) {
-                    OutlinedTextField(
-                        value = selectedCategory?.name ?: "Semua Kategori",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Filter Kategori (Opsional)") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuExpanded) },
-                        shape = SpendRunShapes.Input,
-                        modifier = Modifier
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth()
-                            .testTag("export_category_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = categoryMenuExpanded,
-                        onDismissRequest = { categoryMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Semua Kategori") },
-                            onClick = { selectedCategory = null; categoryMenuExpanded = false }
-                        )
-                        filteredCategories.forEach { cat ->
-                            DropdownMenuItem(
-                                text = { Text("${cat.name} (${cat.type.name})") },
-                                onClick = { selectedCategory = cat; categoryMenuExpanded = false }
+                        ExposedDropdownMenuBox(
+                            expanded = categoryMenuExpanded,
+                            onExpandedChange = { categoryMenuExpanded = !categoryMenuExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = selectedCategory?.name ?: "Semua Kategori",
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Filter Kategori (Opsional)") },
+                                colors = spendRunTextFieldColors(),
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuExpanded) },
+                                shape = SpendRunShapes.Input,
+                                modifier = Modifier
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth()
+                                    .testTag("export_category_dropdown")
                             )
+                            ExposedDropdownMenu(
+                                expanded = categoryMenuExpanded,
+                                onDismissRequest = { categoryMenuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Semua Kategori") },
+                                    onClick = { selectedCategory = null; categoryMenuExpanded = false }
+                                )
+                                filteredCategories.forEach { cat ->
+                                    DropdownMenuItem(
+                                        text = { Text("${cat.name} (${cat.type.name})") },
+                                        onClick = { selectedCategory = cat; categoryMenuExpanded = false }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -207,6 +218,10 @@ fun ExportScreen(container: AppContainer, onBack: () -> Unit) {
                     },
                     enabled = !isGenerating,
                     shape = SpendRunShapes.Button,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SpendRunColors.SportYellow,
+                        contentColor = SpendRunColors.Charcoal
+                    ),
                     modifier = Modifier.fillMaxWidth().height(50.dp).testTag("export_generate_button")
                 ) {
                     Text("Generate Laporan", fontWeight = FontWeight.Bold)
@@ -219,6 +234,7 @@ fun ExportScreen(container: AppContainer, onBack: () -> Unit) {
                             isGenerating = false
                             statusMsg = "Ekspor dibatalkan."
                         },
+                        shape = SpendRunShapes.Button,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Text("Batalkan Proses")
@@ -230,8 +246,12 @@ fun ExportScreen(container: AppContainer, onBack: () -> Unit) {
                         Button(
                             onClick = { saveSafLauncher.launch("${fileName.trim()}.${format.extension}") },
                             shape = SpendRunShapes.Button,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SpendRunColors.SportYellow,
+                                contentColor = SpendRunColors.Charcoal
+                            ),
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("export_save_saf")
-                        ) { Text("Simpan (SAF)") }
+                        ) { Text("Simpan (SAF)", fontWeight = FontWeight.SemiBold) }
                         OutlinedButton(
                             onClick = {
                                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)

@@ -1,6 +1,7 @@
 package com.example.presentation.transactions
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.di.AppContainer
 import com.example.domain.model.*
+import com.example.presentation.components.*
 import com.example.presentation.util.CurrencyFormatter
 import com.example.presentation.util.DateFormatter
 import com.example.presentation.viewmodel.SpendRunViewModelFactory
@@ -43,16 +45,19 @@ fun TransactionsScreen(
     val groups by vm.groupedTransactions.collectAsStateWithLifecycle()
 
     var showCategoryDialog by remember { mutableStateOf(false) }
+    var viewCandidate by remember { mutableStateOf<TransactionWithCategory?>(null) }
     var deleteCandidateId by remember { mutableStateOf<String?>(null) }
     val collapsedDates = remember { mutableStateMapOf<SpendDate, Boolean>() }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddTransaction,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+                containerColor = SpendRunColors.SportYellow,
+                contentColor = SpendRunColors.Charcoal,
+                shape = SpendRunShapes.Button,
                 modifier = Modifier.testTag("transactions_add_fab")
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Tambah Transaksi")
@@ -85,6 +90,7 @@ fun TransactionsScreen(
                             }
                         }
                     },
+                    colors = spendRunTextFieldColors(),
                     shape = SpendRunShapes.Input,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("transactions_search_input")
@@ -96,9 +102,14 @@ fun TransactionsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val chipColors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = SpendRunColors.SportYellow,
+                        selectedLabelColor = SpendRunColors.Charcoal
+                    )
                     FilterChip(
                         selected = typeFilter == null && categoryFilter == null,
                         onClick = vm::clearFilters,
+                        colors = chipColors,
                         label = { Text("Semua") },
                         shape = SpendRunShapes.Chip,
                         modifier = Modifier.testTag("filter_all")
@@ -106,6 +117,7 @@ fun TransactionsScreen(
                     FilterChip(
                         selected = typeFilter == TransactionType.INCOME,
                         onClick = { vm.toggleTypeFilter(TransactionType.INCOME) },
+                        colors = chipColors,
                         label = { Text("Masuk") },
                         shape = SpendRunShapes.Chip,
                         modifier = Modifier.testTag("filter_income")
@@ -113,6 +125,7 @@ fun TransactionsScreen(
                     FilterChip(
                         selected = typeFilter == TransactionType.EXPENSE,
                         onClick = { vm.toggleTypeFilter(TransactionType.EXPENSE) },
+                        colors = chipColors,
                         label = { Text("Keluar") },
                         shape = SpendRunShapes.Chip,
                         modifier = Modifier.testTag("filter_expense")
@@ -120,6 +133,7 @@ fun TransactionsScreen(
                     FilterChip(
                         selected = categoryFilter != null,
                         onClick = { showCategoryDialog = true },
+                        colors = chipColors,
                         label = { Text(categoryFilter?.name ?: "Kategori") },
                         shape = SpendRunShapes.Chip,
                         modifier = Modifier.testTag("filter_category")
@@ -138,6 +152,13 @@ fun TransactionsScreen(
                 if (groups.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                Icons.Rounded.SearchOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 "Belum ada transaksi yang sesuai.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -146,9 +167,13 @@ fun TransactionsScreen(
                             Button(
                                 onClick = onAddTransaction,
                                 shape = SpendRunShapes.Button,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SpendRunColors.SportYellow,
+                                    contentColor = SpendRunColors.Charcoal
+                                ),
                                 modifier = Modifier.heightIn(min = 48.dp).testTag("transactions_empty_add_button")
                             ) {
-                                Text("Tambah Transaksi Pertama")
+                                Text("Tambah Transaksi Pertama", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -159,11 +184,8 @@ fun TransactionsScreen(
                     ) {
                         items(groups, key = { it.date.toString() }) { group ->
                             val isExpanded = collapsedDates[group.date] != true
-                            Card(
-                                shape = SpendRunShapes.StandardCard,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            val dailyNet = group.totalIncome - group.totalExpense
+                            SpendRunCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -175,17 +197,27 @@ fun TransactionsScreen(
                                                 "${DateFormatter.formatFull(group.date)} • ${DateFormatter.formatDay(group.date)}",
                                                 fontWeight = FontWeight.Bold
                                             )
-                                            Spacer(Modifier.height(2.dp))
-                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
                                                 Text(
-                                                    "Masuk: ${CurrencyFormatter.format(group.totalIncome)}",
+                                                    "+${CurrencyFormatter.format(group.totalIncome)}",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = SpendRunColors.IncomeEmerald
+                                                    color = SpendRunColors.IncomeEmerald,
+                                                    fontWeight = FontWeight.Medium
                                                 )
                                                 Text(
-                                                    "Keluar: ${CurrencyFormatter.format(group.totalExpense)}",
+                                                    "-${CurrencyFormatter.format(group.totalExpense)}",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = SpendRunColors.ExpenseCoral
+                                                    color = SpendRunColors.ExpenseCoral,
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                                Text(
+                                                    "Harian: ${CurrencyFormatter.format(dailyNet, showPlus = dailyNet > 0)}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
                                         }
@@ -202,14 +234,20 @@ fun TransactionsScreen(
 
                                     AnimatedVisibility(visible = isExpanded) {
                                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                                            HorizontalDivider(
+                                                color = MaterialTheme.colorScheme.outline,
+                                                modifier = Modifier.padding(vertical = 8.dp)
+                                            )
                                             group.items.forEach { item ->
                                                 val tx = item.transaction
                                                 val isIncome = tx.type == TransactionType.INCOME
                                                 var menuExpanded by remember { mutableStateOf(false) }
 
                                                 Row(
-                                                    modifier = Modifier.fillMaxWidth(),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable { viewCandidate = item }
+                                                        .padding(vertical = 2.dp),
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     Icon(
@@ -249,15 +287,25 @@ fun TransactionsScreen(
                                                             onDismissRequest = { menuExpanded = false }
                                                         ) {
                                                             DropdownMenuItem(
+                                                                text = { Text("Lihat Detail") },
+                                                                leadingIcon = { Icon(Icons.Rounded.Visibility, null) },
+                                                                onClick = { menuExpanded = false; viewCandidate = item }
+                                                            )
+                                                            DropdownMenuItem(
                                                                 text = { Text("Edit") },
+                                                                leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                                                                 onClick = { menuExpanded = false; onEditTransaction(tx.id) }
                                                             )
                                                             DropdownMenuItem(
                                                                 text = { Text("Duplikasi") },
+                                                                leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
                                                                 onClick = { menuExpanded = false; onDuplicateTransaction(tx.id) }
                                                             )
                                                             DropdownMenuItem(
                                                                 text = { Text("Hapus", color = SpendRunColors.ExpenseCoral) },
+                                                                leadingIcon = {
+                                                                    Icon(Icons.Rounded.Delete, null, tint = SpendRunColors.ExpenseCoral)
+                                                                },
                                                                 onClick = { menuExpanded = false; deleteCandidateId = tx.id }
                                                             )
                                                         }
@@ -275,10 +323,51 @@ fun TransactionsScreen(
         }
     }
 
+    viewCandidate?.let { item ->
+        val tx = item.transaction
+        val isIncome = tx.type == TransactionType.INCOME
+        AlertDialog(
+            onDismissRequest = { viewCandidate = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Detail Transaksi", color = MaterialTheme.colorScheme.onSurface) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        CurrencyFormatter.format(if (isIncome) tx.amount else -tx.amount, showPlus = isIncome),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = if (isIncome) SpendRunColors.IncomeEmerald else SpendRunColors.ExpenseCoral
+                    )
+                    Text("Tipe: ${if (isIncome) "Pemasukan" else "Pengeluaran"}")
+                    Text("Kategori: ${item.categoryName}")
+                    Text("Tanggal: ${DateFormatter.formatFull(tx.transactionDate)}")
+                    Text(
+                        "Keterangan: ${tx.description ?: "-"}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                SpendRunDialogPrimaryButton(onClick = {
+                    viewCandidate = null
+                    onEditTransaction(tx.id)
+                }) {
+                    Text("Edit")
+                }
+            },
+            dismissButton = {
+                SpendRunDialogSecondaryButton(
+                    onClick = { viewCandidate = null },
+                    text = "Tutup"
+                )
+            }
+        )
+    }
+
     if (showCategoryDialog) {
         AlertDialog(
             onDismissRequest = { showCategoryDialog = false },
-            title = { Text("Pilih Filter Kategori") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Pilih Filter Kategori", color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                     item {
@@ -300,7 +389,10 @@ fun TransactionsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showCategoryDialog = false }) { Text("Tutup") }
+                SpendRunDialogSecondaryButton(
+                    onClick = { showCategoryDialog = false },
+                    text = "Tutup"
+                )
             }
         )
     }
@@ -308,16 +400,32 @@ fun TransactionsScreen(
     deleteCandidateId?.let { id ->
         AlertDialog(
             onDismissRequest = { deleteCandidateId = null },
-            title = { Text("Hapus Transaksi") },
-            text = { Text("Apakah Anda yakin ingin menghapus transaksi ini?") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Hapus Transaksi", color = MaterialTheme.colorScheme.onSurface) },
+            text = {
+                Text(
+                    "Apakah Anda yakin ingin menghapus transaksi ini?",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    vm.deleteTransaction(id)
-                    deleteCandidateId = null
-                }) { Text("Hapus", color = SpendRunColors.ExpenseCoral) }
+                Button(
+                    onClick = {
+                        vm.deleteTransaction(id)
+                        deleteCandidateId = null
+                    },
+                    shape = SpendRunShapes.Button,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SpendRunColors.ExpenseCoral,
+                        contentColor = SpendRunColors.DarkPrimaryText
+                    )
+                ) { Text("Hapus") }
             },
             dismissButton = {
-                TextButton(onClick = { deleteCandidateId = null }) { Text("Batal") }
+                SpendRunDialogSecondaryButton(
+                    onClick = { deleteCandidateId = null },
+                    text = "Batal"
+                )
             }
         )
     }

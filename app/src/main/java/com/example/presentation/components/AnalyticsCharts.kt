@@ -47,7 +47,11 @@ fun ExpenseDonutChart(stats: List<CategoryStat>, modifier: Modifier = Modifier) 
                 startAngle += sweep
             }
         }
-        Text("Pengeluaran", style = MaterialTheme.typography.labelSmall)
+        Text(
+            "Pengeluaran",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -76,7 +80,11 @@ fun IncomeExpenseBarChart(income: Long, expense: Long, modifier: Modifier = Modi
                 )
             }
             Spacer(Modifier.height(6.dp))
-            Text("Pemasukan", style = MaterialTheme.typography.labelSmall)
+            Text(
+                "Pemasukan",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(modifier = Modifier.width(64.dp).height(110.dp)) {
@@ -94,7 +102,11 @@ fun IncomeExpenseBarChart(income: Long, expense: Long, modifier: Modifier = Modi
                 )
             }
             Spacer(Modifier.height(6.dp))
-            Text("Pengeluaran", style = MaterialTheme.typography.labelSmall)
+            Text(
+                "Pengeluaran",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }

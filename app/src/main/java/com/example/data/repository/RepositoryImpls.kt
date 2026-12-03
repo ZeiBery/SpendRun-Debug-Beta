@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.room.withTransaction
 import com.example.data.backup.EncryptedBackupManager
 import com.example.data.local.SpendRunDatabase
+import com.example.data.local.ThemePreferenceCache
 import com.example.data.local.entity.*
 import com.example.data.mapper.*
 import com.example.domain.model.*
@@ -13,16 +14,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
-class SettingsRepositoryImpl(private val db: SpendRunDatabase) : SettingsRepository {
+class SettingsRepositoryImpl(
+    private val db: SpendRunDatabase,
+    private val themeCache: ThemePreferenceCache? = null
+) : SettingsRepository {
     private val settingsDao = db.settingsDao()
     private val categoryDao = db.categoryDao()
     private val budgetDao = db.budgetDao()
 
     override fun observeSettings(): Flow<AppSettings?> =
-        settingsDao.observe().map { it?.toDomain() }
+        settingsDao.observe().map { entity ->
+            entity?.toDomain()?.also { themeCache?.setThemeMode(it.themeMode) }
+        }
 
     override suspend fun getSettings(): AppSettings? =
-        settingsDao.get()?.toDomain()
+        settingsDao.get()?.toDomain()?.also { themeCache?.setThemeMode(it.themeMode) }
 
     override suspend fun initializeApp(openingBalance: Long) {
         require(openingBalance >= 0L) { "Saldo awal tidak boleh bernilai negatif." }
@@ -78,6 +84,7 @@ class SettingsRepositoryImpl(private val db: SpendRunDatabase) : SettingsReposit
     }
 
     override suspend fun updateTheme(mode: ThemeMode) {
+        themeCache?.setThemeMode(mode)
         val current = settingsDao.get() ?: return
         settingsDao.upsert(current.copy(themeMode = mode.name, updatedAt = System.currentTimeMillis()))
     }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +24,7 @@ import com.example.domain.model.PeriodType
 import com.example.presentation.components.ChartPalette
 import com.example.presentation.components.ExpenseDonutChart
 import com.example.presentation.components.IncomeExpenseBarChart
+import com.example.presentation.components.SpendRunCard
 import com.example.presentation.util.CurrencyFormatter
 import com.example.presentation.util.DateFormatter
 import com.example.presentation.viewmodel.AnalyticsViewModel
@@ -53,11 +55,7 @@ fun AnalyticsScreen(container: AppContainer) {
             item { Text("Analytics", style = MaterialTheme.typography.headlineMedium) }
 
             item {
-                Card(
-                    shape = SpendRunShapes.StandardCard,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                SpendRunCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(
@@ -69,6 +67,11 @@ fun AnalyticsScreen(container: AppContainer) {
                                 FilterChip(
                                     selected = periodType == pt,
                                     onClick = { vm.selectPeriodType(pt) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = SpendRunColors.SportYellow,
+                                        selectedLabelColor = SpendRunColors.Charcoal
+                                    ),
+                                    shape = SpendRunShapes.Chip,
                                     label = {
                                         Text(
                                             label,
@@ -100,7 +103,8 @@ fun AnalyticsScreen(container: AppContainer) {
                                 } else {
                                     "${DateFormatter.formatFull(periodRange.first)} - ${DateFormatter.formatFull(periodRange.second)}"
                                 },
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             IconButton(
                                 onClick = { vm.stepPeriod(1) },
@@ -114,16 +118,12 @@ fun AnalyticsScreen(container: AppContainer) {
             }
 
             item {
-                Card(
-                    shape = SpendRunShapes.StandardCard,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                SpendRunCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Total Pemasukan")
                             Text(
-                                CurrencyFormatter.format(snapshot.totalIncome),
+                                CurrencyFormatter.format(snapshot.totalIncome, showPlus = snapshot.totalIncome > 0),
                                 color = SpendRunColors.IncomeEmerald,
                                 fontWeight = FontWeight.Bold
                             )
@@ -131,16 +131,16 @@ fun AnalyticsScreen(container: AppContainer) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Total Pengeluaran")
                             Text(
-                                CurrencyFormatter.format(snapshot.totalExpense),
+                                CurrencyFormatter.format(if (snapshot.totalExpense > 0) -snapshot.totalExpense else 0L),
                                 color = SpendRunColors.ExpenseCoral,
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        HorizontalDivider()
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Selisih", fontWeight = FontWeight.SemiBold)
                             Text(
-                                CurrencyFormatter.format(snapshot.difference),
+                                CurrencyFormatter.format(snapshot.difference, showPlus = snapshot.difference > 0),
                                 fontWeight = FontWeight.Bold,
                                 color = if (snapshot.difference < 0) SpendRunColors.ExpenseCoral else SpendRunColors.IncomeEmerald
                             )
@@ -151,12 +151,18 @@ fun AnalyticsScreen(container: AppContainer) {
 
             if (snapshot.totalIncome == 0L && snapshot.totalExpense == 0L) {
                 item {
-                    Card(
-                        shape = SpendRunShapes.StandardCard,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(Modifier.padding(28.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    SpendRunCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier.padding(28.dp).fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                Icons.Rounded.PieChart,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 "Belum ada data keuangan pada periode ini.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -166,11 +172,7 @@ fun AnalyticsScreen(container: AppContainer) {
                 }
             } else {
                 item {
-                    Card(
-                        shape = SpendRunShapes.StandardCard,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    SpendRunCard(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text("Pemasukan vs Pengeluaran", style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(12.dp))
@@ -181,11 +183,7 @@ fun AnalyticsScreen(container: AppContainer) {
 
                 if (snapshot.expenseByCategory.isNotEmpty()) {
                     item {
-                        Card(
-                            shape = SpendRunShapes.StandardCard,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        SpendRunCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 Modifier.padding(16.dp).fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally
@@ -198,11 +196,7 @@ fun AnalyticsScreen(container: AppContainer) {
                     }
 
                     itemsIndexed(snapshot.expenseByCategory, key = { _, s -> s.categoryId }) { idx, stat ->
-                        Card(
-                            shape = SpendRunShapes.StandardCard,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        SpendRunCard(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(stat.categoryName, fontWeight = FontWeight.SemiBold)
@@ -215,7 +209,7 @@ fun AnalyticsScreen(container: AppContainer) {
                                 LinearProgressIndicator(
                                     progress = { (stat.percentage.toFloat() / 100f).coerceIn(0f, 1f) },
                                     color = ChartPalette[idx % ChartPalette.size],
-                                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    trackColor = MaterialTheme.colorScheme.background,
                                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(SpendRunShapes.Chip)
                                 )
                             }

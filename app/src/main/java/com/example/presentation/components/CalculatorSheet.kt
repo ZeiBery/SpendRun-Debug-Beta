@@ -1,5 +1,6 @@
 package com.example.presentation.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -9,6 +10,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.presentation.util.CurrencyFormatter
+import com.example.ui.theme.SpendRunColors
 import com.example.ui.theme.SpendRunShapes
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,13 +64,22 @@ fun CalculatorBottomSheet(
         listOf("C", "0", "⌫", "+")
     )
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text("Kalkulator Nominal", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Kalkulator Nominal",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             Spacer(Modifier.height(10.dp))
             Surface(
                 shape = SpendRunShapes.Input,
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.background,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(16.dp)) {
@@ -81,7 +92,8 @@ fun CalculatorBottomSheet(
                     Text(
                         "= ${CurrencyFormatter.format(preview)}",
                         fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -92,6 +104,7 @@ fun CalculatorBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     row.forEach { key ->
+                        val isOperator = key in setOf("/", "*", "-", "+", "C", "⌫")
                         OutlinedButton(
                             onClick = {
                                 when (key) {
@@ -106,13 +119,18 @@ fun CalculatorBottomSheet(
                                 }
                             },
                             shape = SpendRunShapes.Button,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (isOperator) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                                contentColor = if (key == "C") SpendRunColors.ExpenseCoral else MaterialTheme.colorScheme.onSurface
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .padding(vertical = 3.dp)
                                 .testTag("calc_key_$key")
                         ) {
-                            Text(key, fontSize = 18.sp)
+                            Text(key, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -122,12 +140,19 @@ fun CalculatorBottomSheet(
                 onClick = { onApply(preview); onDismiss() },
                 enabled = preview > 0,
                 shape = SpendRunShapes.Button,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SpendRunColors.SportYellow,
+                    contentColor = SpendRunColors.Charcoal
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
                     .testTag("calc_apply_button")
             ) {
-                Text("Gunakan Nominal (${CurrencyFormatter.format(preview)})")
+                Text(
+                    "Gunakan Nominal (${CurrencyFormatter.format(preview)})",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             Spacer(Modifier.height(20.dp))
         }

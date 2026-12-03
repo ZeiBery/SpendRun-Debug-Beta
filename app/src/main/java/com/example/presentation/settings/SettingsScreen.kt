@@ -18,7 +18,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.di.AppContainer
 import com.example.domain.model.ThemeMode
+import com.example.presentation.components.*
 import com.example.presentation.util.CurrencyFormatter
+import com.example.ui.theme.SpendRunColors
 import com.example.ui.theme.SpendRunShapes
 import kotlinx.coroutines.launch
 
@@ -46,13 +48,12 @@ fun SettingsScreen(
             item { Text("Settings", style = MaterialTheme.typography.headlineMedium) }
 
             item {
-                Card(
-                    shape = SpendRunShapes.StandardCard,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                SpendRunCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Icon(Icons.Rounded.Palette, contentDescription = null)
                             Text("Tema Aplikasi", style = MaterialTheme.typography.titleMedium)
                         }
@@ -65,6 +66,11 @@ fun SettingsScreen(
                                 FilterChip(
                                     selected = settings?.themeMode == mode,
                                     onClick = { scope.launch { container.settingsRepository.updateTheme(mode) } },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = SpendRunColors.SportYellow,
+                                        selectedLabelColor = SpendRunColors.Charcoal
+                                    ),
+                                    shape = SpendRunShapes.Chip,
                                     label = { Text(label) },
                                     modifier = Modifier
                                         .weight(1f)
@@ -129,16 +135,23 @@ fun SettingsScreen(
     }
 
     if (showOpeningDialog) {
-        var input by remember { mutableStateOf((settings?.openingBalance ?: 0L).toString()) }
+        var digits by remember { mutableStateOf((settings?.openingBalance ?: 0L).toString()) }
         var err by remember { mutableStateOf<String?>(null) }
+        val thousandTransformation = remember { IndonesianThousandVisualTransformation() }
+
         AlertDialog(
             onDismissRequest = { showOpeningDialog = false },
-            title = { Text("Ubah Saldo Awal") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Ubah Saldo Awal", color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it.filter { ch -> ch.isDigit() }; err = null },
+                    value = digits,
+                    onValueChange = { digits = it.filter(Char::isDigit).take(15); err = null },
+                    prefix = { Text("Rp ") },
+                    visualTransformation = thousandTransformation,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = spendRunTextFieldColors(),
+                    shape = SpendRunShapes.Input,
                     label = { Text("Nominal (Rp)") },
                     isError = err != null,
                     supportingText = err?.let { { Text(it) } },
@@ -147,9 +160,9 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                SpendRunDialogPrimaryButton(
                     onClick = {
-                        val value = input.toLongOrNull()
+                        val value = if (digits.isBlank()) 0L else digits.toLongOrNull()
                         if (value == null || value < 0L) {
                             err = "Saldo awal minimal Rp0."
                         } else {
@@ -160,10 +173,13 @@ fun SettingsScreen(
                         }
                     },
                     modifier = Modifier.testTag("dialog_opening_balance_save")
-                ) { Text("Simpan") }
+                ) { Text("Simpan", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showOpeningDialog = false }) { Text("Batal") }
+                SpendRunDialogSecondaryButton(
+                    onClick = { showOpeningDialog = false },
+                    text = "Batal"
+                )
             }
         )
     }
@@ -177,10 +193,8 @@ private fun SettingsRowCard(
     testTag: String,
     onClick: () -> Unit
 ) {
-    Card(
+    ClickableSpendRunCard(
         onClick = onClick,
-        shape = SpendRunShapes.StandardCard,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.fillMaxWidth().testTag(testTag)
     ) {
         Row(

@@ -25,6 +25,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.di.AppContainer
 import com.example.domain.model.BudgetType
 import com.example.domain.model.SpendDate
+import com.example.presentation.components.IndonesianThousandVisualTransformation
+import com.example.presentation.components.SpendRunCard
+import com.example.presentation.components.spendRunTextFieldColors
+import com.example.presentation.util.CurrencyFormatter
 import com.example.ui.theme.SpendRunColors
 import com.example.ui.theme.SpendRunShapes
 import kotlinx.coroutines.launch
@@ -37,21 +41,25 @@ fun BudgetSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val settings by container.settingsRepository.observeSettings().collectAsStateWithLifecycle(initialValue = null)
     val budgets by container.budgetRepository.observeBudgets().collectAsStateWithLifecycle(initialValue = emptyList())
+    val activeProgress by container.evaluateBudgetUseCase.observeActiveBudgets()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     val weekly = budgets.firstOrNull { it.budgetType == BudgetType.WEEKLY }
     val monthly = budgets.firstOrNull { it.budgetType == BudgetType.MONTHLY }
 
     var weeklyEnabled by remember(weekly) { mutableStateOf(weekly?.isEnabled ?: false) }
-    var weeklyAmount by remember(weekly) { mutableStateOf((weekly?.budgetAmount ?: 0L).takeIf { it > 0 }?.toString() ?: "") }
+    var weeklyDigits by remember(weekly) { mutableStateOf((weekly?.budgetAmount ?: 0L).takeIf { it > 0 }?.toString() ?: "") }
     var weeklyThreshold by remember(weekly) { mutableStateOf(weekly?.warningThreshold ?: 80) }
 
     var monthlyEnabled by remember(monthly) { mutableStateOf(monthly?.isEnabled ?: false) }
-    var monthlyAmount by remember(monthly) { mutableStateOf((monthly?.budgetAmount ?: 0L).takeIf { it > 0 }?.toString() ?: "") }
+    var monthlyDigits by remember(monthly) { mutableStateOf((monthly?.budgetAmount ?: 0L).takeIf { it > 0 }?.toString() ?: "") }
     var monthlyThreshold by remember(monthly) { mutableStateOf(monthly?.warningThreshold ?: 80) }
 
     var message by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
     var notificationDeniedInfo by remember { mutableStateOf(false) }
+
+    val thousandTransformation = remember { IndonesianThousandVisualTransformation() }
 
     val notificationPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -69,9 +77,14 @@ fun BudgetSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                ),
                 title = { Text("Budget Management") },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("budget_back_button")) {
@@ -90,20 +103,26 @@ fun BudgetSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Aktifkan Fitur Anggaran", style = MaterialTheme.typography.titleMedium)
-                    Switch(
-                        checked = settings?.budgetEnabled == true,
-                        onCheckedChange = { enabled ->
-                            if (enabled) requestNotificationIfNeeded()
-                            scope.launch { container.settingsRepository.setBudgetFeatureEnabled(enabled) }
-                        },
-                        modifier = Modifier.testTag("budget_master_switch")
-                    )
+                SpendRunCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Aktifkan Fitur Anggaran", style = MaterialTheme.typography.titleMedium)
+                        Switch(
+                            checked = settings?.budgetEnabled == true,
+                            onCheckedChange = { enabled ->
+                                if (enabled) requestNotificationIfNeeded()
+                                scope.launch { container.settingsRepository.setBudgetFeatureEnabled(enabled) }
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = SpendRunColors.Charcoal,
+                                checkedTrackColor = SpendRunColors.SportYellow
+                            ),
+                            modifier = Modifier.testTag("budget_master_switch")
+                        )
+                    }
                 }
 
                 if (notificationDeniedInfo) {
@@ -114,11 +133,8 @@ fun BudgetSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     )
                 }
 
-                Card(
-                    shape = SpendRunShapes.StandardCard,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                // Weekly Budget Card with Real-Time Thousand Separator (Section 9.3)
+                SpendRunCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -129,14 +145,22 @@ fun BudgetSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                             Switch(
                                 checked = weeklyEnabled,
                                 onCheckedChange = { weeklyEnabled = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = SpendRunColors.Charcoal,
+                                    checkedTrackColor = SpendRunColors.SportYellow
+                                ),
                                 modifier = Modifier.testTag("budget_weekly_switch")
                             )
                         }
                         OutlinedTextField(
-                            value = weeklyAmount,
-                            onValueChange = { weeklyAmount = it.filter(Char::isDigit) },
+                            value = weeklyDigits,
+                            onValueChange = { weeklyDigits = it.filter(Char::isDigit).take(15) },
                             label = { Text("Batas Mingguan (Rp)") },
+                            placeholder = { Text("0") },
+                            prefix = { Text("Rp ") },
+                            visualTransformation = thousandTransformation,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            colors = spendRunTextFieldColors(),
                             shape = SpendRunShapes.Input,
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("budget_weekly_input")
@@ -145,16 +169,24 @@ fun BudgetSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                         Slider(
                             value = weeklyThreshold.toFloat(),
                             onValueChange = { weeklyThreshold = it.roundToInt() },
-                            valueRange = 25f..99f
+                            valueRange = 25f..99f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = SpendRunColors.SportYellow,
+                                activeTrackColor = SpendRunColors.SportYellow
+                            )
                         )
+                        activeProgress.firstOrNull { it.type == BudgetType.WEEKLY }?.let { prog ->
+                            Text(
+                                "Sisa: ${CurrencyFormatter.format(prog.remainingAmount)} • ${prog.percentage.roundToInt()}% (${prog.status.name})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 
-                Card(
-                    shape = SpendRunShapes.StandardCard,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                // Monthly Budget Card with Real-Time Thousand Separator (Section 9.3)
+                SpendRunCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -165,14 +197,22 @@ fun BudgetSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                             Switch(
                                 checked = monthlyEnabled,
                                 onCheckedChange = { monthlyEnabled = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = SpendRunColors.Charcoal,
+                                    checkedTrackColor = SpendRunColors.SportYellow
+                                ),
                                 modifier = Modifier.testTag("budget_monthly_switch")
                             )
                         }
                         OutlinedTextField(
-                            value = monthlyAmount,
-                            onValueChange = { monthlyAmount = it.filter(Char::isDigit) },
+                            value = monthlyDigits,
+                            onValueChange = { monthlyDigits = it.filter(Char::isDigit).take(15) },
                             label = { Text("Batas Bulanan (Rp)") },
+                            placeholder = { Text("0") },
+                            prefix = { Text("Rp ") },
+                            visualTransformation = thousandTransformation,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            colors = spendRunTextFieldColors(),
                             shape = SpendRunShapes.Input,
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("budget_monthly_input")
@@ -181,8 +221,19 @@ fun BudgetSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                         Slider(
                             value = monthlyThreshold.toFloat(),
                             onValueChange = { monthlyThreshold = it.roundToInt() },
-                            valueRange = 25f..99f
+                            valueRange = 25f..99f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = SpendRunColors.SportYellow,
+                                activeTrackColor = SpendRunColors.SportYellow
+                            )
                         )
+                        activeProgress.firstOrNull { it.type == BudgetType.MONTHLY }?.let { prog ->
+                            Text(
+                                "Sisa: ${CurrencyFormatter.format(prog.remainingAmount)} • ${prog.percentage.roundToInt()}% (${prog.status.name})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 
@@ -196,10 +247,10 @@ fun BudgetSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                         scope.launch {
                             runCatching {
                                 container.budgetRepository.saveBudget(
-                                    BudgetType.WEEKLY, weeklyAmount.toLongOrNull() ?: 0L, weeklyThreshold, weeklyEnabled
+                                    BudgetType.WEEKLY, weeklyDigits.toLongOrNull() ?: 0L, weeklyThreshold, weeklyEnabled
                                 )
                                 container.budgetRepository.saveBudget(
-                                    BudgetType.MONTHLY, monthlyAmount.toLongOrNull() ?: 0L, monthlyThreshold, monthlyEnabled
+                                    BudgetType.MONTHLY, monthlyDigits.toLongOrNull() ?: 0L, monthlyThreshold, monthlyEnabled
                                 )
                                 container.evaluateBudgetUseCase.evaluateForDates(listOf(SpendDate.today()))
                             }.onSuccess {
@@ -212,6 +263,10 @@ fun BudgetSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                         }
                     },
                     shape = SpendRunShapes.Button,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SpendRunColors.SportYellow,
+                        contentColor = SpendRunColors.Charcoal
+                    ),
                     modifier = Modifier.fillMaxWidth().height(50.dp).testTag("budget_save_button")
                 ) {
                     Text("Simpan Pengaturan Anggaran", fontWeight = FontWeight.Bold)
